@@ -1,0 +1,560 @@
+;; group_examples.scm
+;; Concrete Models, Instantiations (`group-subst-thm`), Cross-Type
+;; Homomorphisms, Kernel Subgroups, and Program Extraction for `lib/group.scm`.
+
+(set! COMMENT-FLAG #f)
+(libload "nat.scm")
+(libload "pos.scm")
+(libload "int.scm")
+(libload "rat.scm")
+(if (file-exists? "lib/group.scm")
+    (load "lib/group.scm")
+    (libload "group.scm"))
+
+(define (verify-and-save name)
+  (let ((p (pproof-state-to-proof)))
+    (if (not (and (check-proof p)
+                  (null? (proof-to-free-avars p))
+                  (null? (proof-to-global-assumptions p))))
+        (myerror "Verification failed for" name))
+    (save name)
+    (display (string-append "[VERIFIED] " name))
+    (newline)))
+
+;; ============================================================================
+;; Model 1: Additive Abelian Group of Integers (Z, +, 0, -)
+;;   Carrier:  G(k^)        := exnc k (k^ eqd k)
+;;   Equality: EqG(k^1,k^2) := (k^1 eqd k^2)
+;; ============================================================================
+
+(set-goal
+ "(Group (cterm (k^) exnc k k^ eqd k)
+         (cterm (k^1,k^2) k^1 eqd k^2))
+  ([k^1,k^2]k^1+k^2) 0 ([k^]~k^)")
+(intro 0)
+;; (1) 0 in Z
+(intro 0 (pt "0")) (use "InitEqD")
+;; (2) + closed on Z
+(assume "k^1" "k^2" "Hk1" "Hk2")
+(elim "Hk1") (assume "k1" "Eq1")
+(elim "Hk2") (assume "k2" "Eq2")
+(ng #t) (simp "Eq1") (simp "Eq2")
+(intro 0 (pt "k1+k2")) (use "InitEqD")
+;; (3) unary minus closed on Z
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eq1")
+(ng #t) (simp "Eq1")
+(intro 0 (pt "~k")) (use "InitEqD")
+;; (4) reflexivity
+(strip) (use "InitEqD")
+;; (5) symmetry
+(assume "k^1" "k^2" "Eq1") (simp "Eq1") (use "InitEqD")
+;; (6) transitivity
+(assume "k^1" "k^2" "k^3" "Eq1" "Eq2") (simp "Eq1") (use "Eq2")
+;; (7) + compatible with eqd
+(assume "k^1" "k^2" "j^1" "j^2" "Eq1" "Eq2")
+(simp "Eq1") (simp "Eq2") (use "InitEqD")
+;; (8) ~ compatible with eqd
+(assume "k^1" "k^2" "Eq1") (simp "Eq1") (use "InitEqD")
+;; (9) associativity: (k1 + k2) + k3 = k1 + (k2 + k3)
+(assume "k^1" "k^2" "k^3" "Hk1" "Hk2" "Hk3")
+(elim "Hk1") (assume "k1" "Eq1")
+(elim "Hk2") (assume "k2" "Eq2")
+(elim "Hk3") (assume "k3" "Eq3")
+(ng #t) (simp "Eq1") (simp "Eq2") (simp "Eq3")
+(use "IntEqToEqD") (use "Truth")
+;; (10) left identity: 0 + k = k
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eq1")
+(ng #t) (simp "Eq1")
+(use "IntEqToEqD") (use "Truth")
+;; (11) left inverse: (~k) + k = 0
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eq1")
+(ng #t) (simp "Eq1")
+(use "IntEqToEqD") (use "Truth")
+(verify-and-save "IntAddIsGroup")
+
+(set-goal
+ "(AbelianGroup (cterm (k^) exnc k k^ eqd k)
+                (cterm (k^1,k^2) k^1 eqd k^2))
+  ([k^1,k^2]k^1+k^2) 0 ([k^]~k^)")
+(intro 0)
+(use "IntAddIsGroup")
+(assume "k^1" "k^2" "Hk1" "Hk2")
+(elim "Hk1") (assume "k1" "Eq1")
+(elim "Hk2") (assume "k2" "Eq2")
+(ng #t) (simp "Eq1") (simp "Eq2")
+(use "IntEqToEqD") (use "IntPlusComm")
+(verify-and-save "IntAddIsAbelianGroup")
+
+;; ============================================================================
+;; Model 2: Multiplicative Abelian Group of Non-Zero Rationals (Q^*, *, 1, 1/x)
+;;   Carrier:  G(a^)        := exnc a (a^ eqd a andnc 0 < abs a)
+;;   Equality: EqG(a^1,a^2) := exnc a1(a^1 eqd a1 andnc
+;;                             exnc a2(a^2 eqd a2 andnc a1 == a2))
+;; ============================================================================
+
+;; Rational arithmetic helpers on Q^*
+(set-goal "all a,b(0<abs a -> 0<abs b -> 0<abs(a*b))")
+(cases)
+(cases)
+(assume "p1" "q1")
+(cases)
+(cases)
+(assume "p2" "q2" "H1" "H2") (use "Truth")
+(assume "q2" "H1" "Absurd") (use "Absurd")
+(assume "p2" "q2" "H1" "H2") (use "Truth")
+(assume "q1" "b" "Absurd" "H2") (use "EfAtom") (use "Absurd")
+(assume "p1" "q1")
+(cases)
+(cases)
+(assume "p2" "q2" "H1" "H2") (use "Truth")
+(assume "q2" "H1" "Absurd") (use "Absurd")
+(assume "p2" "q2" "H1" "H2") (use "Truth")
+(verify-and-save "RatZeroLtAbsTimes")
+
+(set-goal "all a(0<abs a -> 0<abs(RatUDiv a))")
+(cases)
+(cases)
+(assume "p" "q" "H") (use "Truth")
+(assume "q" "Absurd") (use "Absurd")
+(assume "p" "q" "H") (use "Truth")
+(verify-and-save "RatZeroLtAbsUDiv")
+
+(set-goal "all a(0<abs a -> RatUDiv a*a==1)")
+(cases)
+(cases)
+(assume "p" "q" "H") (ng #t) (simp "PosTimesComm") (use "Truth")
+(assume "q" "Absurd") (use "EfAtom") (use "Absurd")
+(assume "p" "q" "H") (ng #t) (simp "PosTimesComm") (use "Truth")
+(verify-and-save "RatUDivTimesLeft")
+
+;; Main Proof: (Q^*, *, 1, RatUDiv) is a Bishop-Setoid Group
+(set-goal
+ "(Group (cterm (a^) exnc a(a^ eqd a andnc 0<abs a))
+         (cterm (a^1,a^2) exnc a1(a^1 eqd a1 andnc
+                          exnc a2(a^2 eqd a2 andnc a1==a2))))
+  ([a^1,a^2]a^1*a^2) (1#1) ([a^]RatUDiv a^)")
+(intro 0)
+;; (1) 1 in Q^*
+(intro 0 (pt "(1#1)"))
+(split) (use "InitEqD") (use "Truth")
+;; (2) * closed on Q^*
+(assume "a^1" "a^2" "Ha1" "Ha2")
+(elim "Ha1") (assume "a1" "P1")
+(elim "P1") (assume "Eq1" "Pos1")
+(elim "Ha2") (assume "a2" "P2")
+(elim "P2") (assume "Eq2" "Pos2")
+(ng #t) (simp "Eq1") (simp "Eq2")
+(intro 0 (pt "a1*a2"))
+(split) (use "InitEqD")
+(use "RatZeroLtAbsTimes") (use "Pos1") (use "Pos2")
+;; (3) RatUDiv closed on Q^*
+(assume "a^" "Ha")
+(elim "Ha") (assume "a" "Pa")
+(elim "Pa") (assume "Eqa" "Posa")
+(ng #t) (simp "Eqa")
+(intro 0 (pt "RatUDiv a"))
+(split) (use "InitEqD")
+(use "RatZeroLtAbsUDiv") (use "Posa")
+;; (4) reflexivity of ==
+(assume "a^" "Ha")
+(elim "Ha") (assume "a" "Pa")
+(elim "Pa") (assume "Eqa" "Posa")
+(intro 0 (pt "a"))
+(split) (use "Eqa")
+(intro 0 (pt "a"))
+(split) (use "Eqa") (use "Truth")
+;; (5) symmetry of ==
+(assume "a^1" "a^2" "H")
+(elim "H") (assume "a1" "P1")
+(elim "P1") (assume "Eq1" "H2")
+(elim "H2") (assume "a2" "P2")
+(elim "P2") (assume "Eq2" "Eqv12")
+(intro 0 (pt "a2"))
+(split) (use "Eq2")
+(intro 0 (pt "a1"))
+(split) (use "Eq1")
+(use "RatEqvSym") (use "Eqv12")
+;; (6) transitivity of ==
+(assume "a^1" "a^2" "a^3" "H12" "H23")
+(elim "H12") (assume "a1" "P1")
+(elim "P1") (assume "Eq1" "Q2")
+(elim "Q2") (assume "a2" "P2")
+(elim "P2") (assume "Eq2" "Eqv12")
+(elim "H23") (assume "b2" "R2")
+(elim "R2") (assume "Eq2b" "Q3")
+(elim "Q3") (assume "a3" "P3")
+(elim "P3") (assume "Eq3" "Eqv23")
+(intro 0 (pt "a1"))
+(split) (use "Eq1")
+(intro 0 (pt "a3"))
+(split) (use "Eq3")
+(use "RatEqvTrans" (pt "a2"))
+(use "Eqv12")
+(assert "a2 eqd b2")
+ (simp "<-" "Eq2") (use "Eq2b")
+(assume "a2=b2")
+(simp "a2=b2")
+(use "Eqv23")
+;; (7) compatibility of * with ==
+(assume "a^1" "a^2" "b^1" "b^2" "Ha" "Hb")
+(elim "Ha") (assume "a1" "Pa1")
+(elim "Pa1") (assume "Eqa1" "Qa2")
+(elim "Qa2") (assume "a2" "Pa2")
+(elim "Pa2") (assume "Eqa2" "Eqva")
+(elim "Hb") (assume "b1" "Pb1")
+(elim "Pb1") (assume "Eqb1" "Qb2")
+(elim "Qb2") (assume "b2" "Pb2")
+(elim "Pb2") (assume "Eqb2" "Eqvb")
+(ng #t)
+(simp "Eqa1") (simp "Eqa2") (simp "Eqb1") (simp "Eqb2")
+(intro 0 (pt "a1*b1"))
+(split) (use "InitEqD")
+(intro 0 (pt "a2*b2"))
+(split) (use "InitEqD")
+(use "RatTimesCompat") (use "Eqva") (use "Eqvb")
+;; (8) compatibility of RatUDiv with ==
+(assume "a^1" "a^2" "Ha")
+(elim "Ha") (assume "a1" "Pa1")
+(elim "Pa1") (assume "Eqa1" "Qa2")
+(elim "Qa2") (assume "a2" "Pa2")
+(elim "Pa2") (assume "Eqa2" "Eqva")
+(ng #t)
+(simp "Eqa1") (simp "Eqa2")
+(intro 0 (pt "RatUDiv a1"))
+(split) (use "InitEqD")
+(intro 0 (pt "RatUDiv a2"))
+(split) (use "InitEqD")
+(use "RatUDivCompat") (use "Eqva")
+;; (9) associativity of *
+(assume "a^" "b^" "c^" "Ha" "Hb" "Hc")
+(elim "Ha") (assume "a" "Pa") (elim "Pa") (assume "Eqa" "Posa")
+(elim "Hb") (assume "b" "Pb") (elim "Pb") (assume "Eqb" "Posb")
+(elim "Hc") (assume "c" "Pc") (elim "Pc") (assume "Eqc" "Posc")
+(ng #t) (simp "Eqa") (simp "Eqb") (simp "Eqc")
+(intro 0 (pt "a*b*c"))
+(split) (use "InitEqD")
+(intro 0 (pt "a*(b*c)"))
+(split) (use "InitEqD")
+(simp "RatTimesAssoc") (use "Truth")
+;; (10) left identity: 1 * a == a
+(assume "a^" "Ha")
+(elim "Ha") (assume "a" "Pa") (elim "Pa") (assume "Eqa" "Posa")
+(ng #t) (simp "Eqa")
+(intro 0 (pt "1*a"))
+(split) (use "InitEqD")
+(intro 0 (pt "a"))
+(split) (use "InitEqD")
+(use "Truth")
+;; (11) left inverse: (RatUDiv a) * a == 1
+(assume "a^" "Ha")
+(elim "Ha") (assume "a" "Pa") (elim "Pa") (assume "Eqa" "Posa")
+(ng #t) (simp "Eqa")
+(intro 0 (pt "RatUDiv a*a"))
+(split) (use "InitEqD")
+(intro 0 (pt "(1#1)"))
+(split) (use "InitEqD")
+(use "RatUDivTimesLeft") (use "Posa")
+(verify-and-save "RatMulIsGroup")
+
+(set-goal
+ "(AbelianGroup (cterm (a^) exnc a(a^ eqd a andnc 0<abs a))
+                (cterm (a^1,a^2) exnc a1(a^1 eqd a1 andnc
+                                 exnc a2(a^2 eqd a2 andnc a1==a2))))
+  ([a^1,a^2]a^1*a^2) (1#1) ([a^]RatUDiv a^)")
+(intro 0)
+(use "RatMulIsGroup")
+(assume "a^" "b^" "Ha" "Hb")
+(elim "Ha") (assume "a" "Pa") (elim "Pa") (assume "Eqa" "Posa")
+(elim "Hb") (assume "b" "Pb") (elim "Pb") (assume "Eqb" "Posb")
+(ng #t) (simp "Eqa") (simp "Eqb")
+(intro 0 (pt "a*b"))
+(split) (use "InitEqD")
+(intro 0 (pt "b*a"))
+(split) (use "InitEqD")
+(simp "RatTimesComm") (use "Truth")
+(verify-and-save "RatMulIsAbelianGroup")
+
+;; ============================================================================
+;; Model 3: Cross-Type Group Homomorphism phi : (Z, +) -> (Q^*, *), k |-> 2^k
+;;          and Automatic Deductions via Abstract `GroupHom` Theorems!
+;; ============================================================================
+
+(set-goal "all k 0<abs(2**k)")
+(cases)
+(assume "p") (use "Truth")
+(use "Truth")
+(assume "p") (use "Truth")
+(verify-and-save "RatZeroLtAbsTwoExp")
+
+;; Note: for GroupHomCompat (Eq_Z k^1 k^2 -> Eq_Q (2**k^1) (2**k^2)),
+;; we use Eq_Z(k^1, k^2) := exnc k(k^1 eqd k andnc k^2 eqd k), which is
+;; equivalent to k^1 eqd k^2 on Z and witnesses totality!
+(set-goal
+ "(Group (cterm (k^) exnc k k^ eqd k)
+         (cterm (k^1,k^2) exnc k(k^1 eqd k andnc k^2 eqd k)))
+  ([k^1,k^2]k^1+k^2) 0 ([k^]~k^)")
+(intro 0)
+(intro 0 (pt "0")) (use "InitEqD")
+(assume "k^1" "k^2" "Hk1" "Hk2")
+(elim "Hk1") (assume "k1" "Eq1")
+(elim "Hk2") (assume "k2" "Eq2")
+(ng #t) (simp "Eq1") (simp "Eq2")
+(intro 0 (pt "k1+k2")) (use "InitEqD")
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eq1")
+(ng #t) (simp "Eq1")
+(intro 0 (pt "~k")) (use "InitEqD")
+;; refl
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eq1")
+(intro 0 (pt "k")) (split) (use "Eq1") (use "Eq1")
+;; sym
+(assume "k^1" "k^2" "H")
+(elim "H") (assume "k" "P") (elim "P") (assume "Eq1" "Eq2")
+(intro 0 (pt "k")) (split) (use "Eq2") (use "Eq1")
+;; trans
+(assume "k^1" "k^2" "k^3" "H12" "H23")
+(elim "H12") (assume "k" "P1") (elim "P1") (assume "Eq1" "Eq2")
+(elim "H23") (assume "j" "P2") (elim "P2") (assume "Eq2j" "Eq3")
+(intro 0 (pt "k"))
+(split) (use "Eq1")
+(assert "k eqd j") (simp "<-" "Eq2") (use "Eq2j") (assume "k=j")
+(simp "k=j") (use "Eq3")
+;; + compat
+(assume "k^1" "k^2" "j^1" "j^2" "Hk" "Hj")
+(elim "Hk") (assume "k" "Pk") (elim "Pk") (assume "Eqk1" "Eqk2")
+(elim "Hj") (assume "j" "Pj") (elim "Pj") (assume "Eqj1" "Eqj2")
+(ng #t) (simp "Eqk1") (simp "Eqk2") (simp "Eqj1") (simp "Eqj2")
+(intro 0 (pt "k+j")) (split) (use "InitEqD") (use "InitEqD")
+;; ~ compat
+(assume "k^1" "k^2" "Hk")
+(elim "Hk") (assume "k" "Pk") (elim "Pk") (assume "Eqk1" "Eqk2")
+(ng #t) (simp "Eqk1") (simp "Eqk2")
+(intro 0 (pt "~k")) (split) (use "InitEqD") (use "InitEqD")
+;; assoc
+(assume "k^1" "k^2" "k^3" "Hk1" "Hk2" "Hk3")
+(elim "Hk1") (assume "k1" "Eq1")
+(elim "Hk2") (assume "k2" "Eq2")
+(elim "Hk3") (assume "k3" "Eq3")
+(ng #t) (simp "Eq1") (simp "Eq2") (simp "Eq3")
+(intro 0 (pt "k1+k2+k3"))
+(split) (use "InitEqD")
+(use "IntEqToEqD") (use "Truth")
+;; left unit
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eq1")
+(ng #t) (simp "Eq1")
+(intro 0 (pt "k"))
+(split) (use "IntEqToEqD") (use "Truth") (use "InitEqD")
+;; left inv
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eq1")
+(ng #t) (simp "Eq1")
+(intro 0 (pt "0"))
+(split) (use "IntEqToEqD") (use "Truth") (use "InitEqD")
+(verify-and-save "IntAddSetoidIsGroup")
+
+(set-goal
+ "(GroupHom (cterm (k^) exnc k k^ eqd k)
+            (cterm (k^1,k^2) exnc k(k^1 eqd k andnc k^2 eqd k))
+            (cterm (a^) exnc a(a^ eqd a andnc 0<abs a))
+            (cterm (a^1,a^2) exnc a1(a^1 eqd a1 andnc
+                             exnc a2(a^2 eqd a2 andnc a1==a2))))
+  ([k^1,k^2]k^1+k^2) 0 ([k^]~k^)
+  ([a^1,a^2]a^1*a^2) (1#1) ([a^]RatUDiv a^)
+  ([k^]2**k^)")
+(intro 0)
+(use "IntAddSetoidIsGroup")
+(use "RatMulIsGroup")
+;; (1) Maps Z into Q^*
+(assume "k^" "Hk")
+(elim "Hk") (assume "k" "Eqk")
+(ng #t) (simp "Eqk")
+(intro 0 (pt "2**k"))
+(split) (use "InitEqD") (use "RatZeroLtAbsTwoExp")
+;; (2) Respects equality
+(assume "k^1" "k^2" "Hk")
+(elim "Hk") (assume "k" "Pk") (elim "Pk") (assume "Eq1" "Eq2")
+(ng #t) (simp "Eq1") (simp "Eq2")
+(intro 0 (pt "2**k"))
+(split) (use "InitEqD")
+(intro 0 (pt "2**k"))
+(split) (use "InitEqD") (use "Truth")
+;; (3) Homomorphism property: 2**(k1 + k2) == (2**k1) * (2**k2)
+(assume "k^1" "k^2" "Hk1" "Hk2")
+(elim "Hk1") (assume "k1" "Eq1")
+(elim "Hk2") (assume "k2" "Eq2")
+(ng #t) (simp "Eq1") (simp "Eq2")
+(intro 0 (pt "2**(k1+k2)"))
+(split) (use "InitEqD")
+(intro 0 (pt "2**k1*2**k2"))
+(split) (use "InitEqD")
+(use "RatEqvSym") (use "RatTimesTwoExp")
+(verify-and-save "TwoExpIsGroupHom")
+
+;; Helper to unpack Eq_Q(x, y) into x == y for total rationals x, y:
+(set-goal
+ "all a,b(
+   exnc a1(a eqd a1 andnc exnc a2(b eqd a2 andnc a1==a2)) -> a==b)")
+(assume "a" "b" "H")
+(elim "H") (assume "a1" "P1") (elim "P1") (assume "Eq1" "H2")
+(elim "H2") (assume "a2" "P2") (elim "P2") (assume "Eq2" "Eqv12")
+(simp "Eq1") (simp "Eq2") (use "Eqv12")
+(verify-and-save "EqQToRatEqv")
+
+;; Deduce 2**(-k) == 1 / (2**k) purely from abstract `GroupHomInv`!
+(define TwoExpHomInvThm
+  (proof-substitute
+   (make-proof-in-aconst-form (theorem-name-to-aconst "GroupHomInv"))
+   (list (list (py "alpha") (py "int"))
+         (list (py "beta") (py "rat"))
+         (list (predicate-form-to-predicate (pf "G^ gx^"))
+               (make-cterm (pv "k^") (pf "exnc k k^ eqd k")))
+         (list (predicate-form-to-predicate (pf "EqG^ gx^ gy^"))
+               (make-cterm (pv "k^1") (pv "k^2")
+                           (pf "exnc k(k^1 eqd k andnc k^2 eqd k)")))
+         (list (predicate-form-to-predicate (pf "GTwo^ hy^"))
+               (make-cterm (pv "a^") (pf "exnc a(a^ eqd a andnc 0<abs a)")))
+         (list (predicate-form-to-predicate (pf "EqGTwo^ hy^ hz^"))
+               (make-cterm (pv "a^1") (pv "a^2")
+                           (pf "exnc a1(a^1 eqd a1 andnc
+                                exnc a2(a^2 eqd a2 andnc a1==a2))"))))))
+
+(set-goal "all k 2**(~k)==RatUDiv(2**k)")
+(assume "k")
+(use "EqQToRatEqv")
+(use-with TwoExpHomInvThm
+          (pt "([k^1,k^2]k^1+k^2)") (pt "0") (pt "([k^0]~k^0)")
+          (pt "([a^1,a^2]a^1*a^2)") (pt "(1#1)") (pt "([a^]RatUDiv a^)")
+          (pt "([k^0](2**k^0))")
+          "TwoExpIsGroupHom" (pt "k") "?")
+(intro 0 (pt "k")) (use "InitEqD")
+(verify-and-save "TwoExpNegViaGroupHom")
+
+;; Instantiate `GroupHomKerSubgroup` on TwoExpIsGroupHom:
+(define TwoExpKerSubgroupThm
+  (proof-substitute
+   (make-proof-in-aconst-form (theorem-name-to-aconst "GroupHomKerSubgroup"))
+   (list (list (py "alpha") (py "int"))
+         (list (py "beta") (py "rat"))
+         (list (predicate-form-to-predicate (pf "G^ gx^"))
+               (make-cterm (pv "k^") (pf "exnc k k^ eqd k")))
+         (list (predicate-form-to-predicate (pf "EqG^ gx^ gy^"))
+               (make-cterm (pv "k^1") (pv "k^2")
+                           (pf "exnc k(k^1 eqd k andnc k^2 eqd k)")))
+         (list (predicate-form-to-predicate (pf "GTwo^ hy^"))
+               (make-cterm (pv "a^") (pf "exnc a(a^ eqd a andnc 0<abs a)")))
+         (list (predicate-form-to-predicate (pf "EqGTwo^ hy^ hz^"))
+               (make-cterm (pv "a^1") (pv "a^2")
+                           (pf "exnc a1(a^1 eqd a1 andnc
+                                exnc a2(a^2 eqd a2 andnc a1==a2))"))))))
+
+(set-goal
+ "(Subgroup (cterm (k^) exnc k k^ eqd k)
+            (cterm (k^1,k^2) exnc k(k^1 eqd k andnc k^2 eqd k))
+            (cterm (k^) (exnc k k^ eqd k) andnc
+                        exnc a1(2**k^ eqd a1 andnc
+                        exnc a2((1#1) eqd a2 andnc a1==a2))))
+  ([k^1,k^2]k^1+k^2) 0 ([k^]~k^)")
+(use-with TwoExpKerSubgroupThm
+          (pt "([k^1,k^2]k^1+k^2)") (pt "0") (pt "([k^0]~k^0)")
+          (pt "([a^1,a^2]a^1*a^2)") (pt "(1#1)") (pt "([a^]RatUDiv a^)")
+          (pt "([k^0](2**k^0))")
+          "TwoExpIsGroupHom")
+(verify-and-save "TwoExpKerIsSubgroup")
+
+;; ============================================================================
+;; 4. Specializing Abstract Group Theorems (`group-subst-thm`) &
+;;    Constructive Program Extraction for Linear Group Equations on Q^*
+;; ============================================================================
+
+(define (rat-mul-thm name)
+  (group-subst-thm
+   name
+   (py "rat")
+   (make-cterm (pv "a^") (pf "exnc a(a^ eqd a andnc 0<abs a)"))
+   (make-cterm (pv "a^1") (pv "a^2")
+               (pf "exnc a1(a^1 eqd a1 andnc
+                    exnc a2(a^2 eqd a2 andnc a1==a2))"))))
+
+;; Shoe-sock law on Q^* obtained directly from abstract `GroupInvOp`:
+(set-goal "all a,b(0<abs a -> 0<abs b -> RatUDiv(a*b)==RatUDiv b*RatUDiv a)")
+(assume "a" "b" "PosA" "PosB")
+(assert "exnc a0(a eqd a0 andnc 0<abs a0)")
+ (intro 0 (pt "a")) (split) (use "InitEqD") (use "PosA")
+(assume "Ha")
+(assert "exnc b0(b eqd b0 andnc 0<abs b0)")
+ (intro 0 (pt "b")) (split) (use "InitEqD") (use "PosB")
+(assume "Hb")
+(use "EqQToRatEqv")
+(use-with (rat-mul-thm "GroupInvOp")
+          (pt "([a^1,a^2]a^1*a^2)") (pt "(1#1)") (pt "([a^0]RatUDiv a^0)")
+          (pt "a") (pt "b")
+          "RatMulIsGroup" "Ha" "Hb")
+(verify-and-save "RatMulShoeSockViaGroup")
+
+;; Constructive unique solvability of a * c == b in (Q^*, *) with `exl c`,
+;; derived from instantiated `GroupMulInvLeft` and `GroupCancelLeft`:
+(set-goal
+ "all a,b(0<abs a -> 0<abs b ->
+   exl c(0<abs c andnc a*c==b andnc
+         all d(0<abs d -> a*d==b -> d==c)))")
+(assume "a" "b" "PosA" "PosB")
+(intro 0 (pt "RatUDiv a*b"))
+(assert "exnc a0(a eqd a0 andnc 0<abs a0)")
+ (intro 0 (pt "a")) (split) (use "InitEqD") (use "PosA")
+(assume "Ha")
+(assert "exnc b0(b eqd b0 andnc 0<abs b0)")
+ (intro 0 (pt "b")) (split) (use "InitEqD") (use "PosB")
+(assume "Hb")
+(assert "0<abs(RatUDiv a*b)")
+ (use "RatZeroLtAbsTimes")
+ (use "RatZeroLtAbsUDiv") (use "PosA") (use "PosB")
+(assume "PosC")
+(assert "exnc c0(RatUDiv a*b eqd c0 andnc 0<abs c0)")
+ (intro 0 (pt "RatUDiv a*b")) (split) (use "InitEqD") (use "PosC")
+(assume "Hc")
+(split)
+(use "PosC")
+(split)
+(use "EqQToRatEqv")
+(use-with (rat-mul-thm "GroupMulInvLeft")
+          (pt "([a^1,a^2]a^1*a^2)") (pt "(1#1)") (pt "([a^0]RatUDiv a^0)")
+          (pt "a") (pt "b") "RatMulIsGroup" "Ha" "Hb")
+(assume "d" "PosD" "Eqd")
+(assert "exnc d0(d eqd d0 andnc 0<abs d0)")
+ (intro 0 (pt "d")) (split) (use "InitEqD") (use "PosD")
+(assume "Hd")
+(use "EqQToRatEqv")
+(use-with (rat-mul-thm "GroupCancelLeft")
+          (pt "([a^1,a^2]a^1*a^2)") (pt "(1#1)") (pt "([a^0]RatUDiv a^0)")
+          (pt "a") (pt "d") (pt "RatUDiv a*b")
+          "RatMulIsGroup" "Ha" "Hd" "Hc" "?")
+(intro 0 (pt "a*d"))
+(split) (use "InitEqD")
+(intro 0 (pt "a*(RatUDiv a*b)"))
+(split) (use "InitEqD")
+(use "RatEqvTrans" (pt "b"))
+(use "Eqd")
+(use "RatEqvSym")
+(use "EqQToRatEqv")
+(use-with (rat-mul-thm "GroupMulInvLeft")
+          (pt "([a^1,a^2]a^1*a^2)") (pt "(1#1)") (pt "([a^0]RatUDiv a^0)")
+          (pt "a") (pt "b") "RatMulIsGroup" "Ha" "Hb")
+(verify-and-save "RatMulSolveLeft")
+
+(set! COMMENT-FLAG #t)
+(display "=== Extracted equation solver on (Q^*, *): a * c == b ===") (newline)
+(define rat-solver (proof-to-extracted-term (theorem-name-to-proof "RatMulSolveLeft")))
+(pp (rename-variables rat-solver))
+(add-sound "RatMulSolveLeft")
+(set! COMMENT-FLAG #f)
+(cdp "RatMulSolveLeftSound")
+(set! COMMENT-FLAG #t)
+(display "[VERIFIED] RatMulSolveLeftSound") (newline)
+(display "Sample run: solve (3/5) * c == (9/10) -> c = ")
+(pp (nt (mk-term-in-app-form rat-solver (pt "3#5") (pt "9#10"))))
+(exit)
